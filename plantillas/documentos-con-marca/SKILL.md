@@ -28,6 +28,10 @@ elige ni se ajusta a mano. No armes un Word, un Excel ni un PowerPoint con otra 
      programa se niega.
    - El título es la conclusión, no el tema: «[Mes] cerraría en [N] % de la meta», no «Avance del mes».
    - En Excel las cifras van como número, no como texto.
+   - **Gráficos antes que texto.** Lo que compara sedes, productos o meses, y el dinero detenido (inventario por
+     antigüedad, cobranza vencida), va como gráfico: en PowerPoint, láminas `grafico` (barras, columnas, línea,
+     apiladas, anillo); en Word, secciones con `grafico` (barras con su cifra). La tabla queda para el detalle que no
+     se grafica, y el párrafo, para la conclusión y las causas.
 3. **El archivo.**
    ```bash
    python ${CLAUDE_SKILL_DIR}/scripts/crear_documento.py contenido.json nombre.docx

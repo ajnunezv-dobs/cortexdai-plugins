@@ -17,11 +17,17 @@ Forma de `contenido.json` (hay un ejemplo completo en `ejemplos/documento.json`)
         {"titulo": "Cómo va el mes", "parrafos": ["..."]},
         {"titulo": "Por sede", "tabla": {"columnas": ["Sede", "Cierre"], "filas": [["Sede A", "70.0 %"]]}},
         {"titulo": "Qué hacer", "vinetas": ["...", "..."]},
-        {"titulo": "La cifra", "destacado": "Diez objetivos en riesgo y ninguno con una acción en curso"}
+        {"titulo": "La cifra", "destacado": "Diez objetivos en riesgo y ninguno con una acción en curso"},
+        {"titulo": "Cumplimiento por sede", "grafico": {"categorias": ["Sede A", "Sede B"], "valores": [92.5, 68.5],
+         "estados": ["ambar", "rojo"], "formato": "0.0 %", "nota": "Cumplimiento de la meta del mes, en unidades."}}
       ]
     }
 
-Cada sección lleva `titulo` y al menos uno de: `parrafos`, `vinetas`, `tabla`, `destacado`.
+Cada sección lleva `titulo` y al menos uno de: `parrafos`, `vinetas`, `tabla`, `destacado`, `grafico`.
+`grafico` son barras horizontales, una por categoría (hasta 16), con la cifra al lado: para comparar sedes, productos
+o tramos de antigüedad. Los valores van como número; `formato` es «0», «0.0», «0.0 %», «#,##0» o «S/ #,##0», y
+`estados` (verde, ambar, rojo, sin_dato) pinta cada barra según cómo va. Sin `estados`, las barras van en el color
+de la marca (y las negativas en rojo).
 """
 
 import json
@@ -42,12 +48,14 @@ RECURSOS = os.path.join(AQUI, "..", "recursos")
 MARCA = {
     "tinta": "071832", "papel": "FFFFFF", "pistacho": "B3CC5C", "pistacho_texto": "55672A",
     "gris": "52627A", "linea": "DFE4EB", "fondo_suave": "F3F6EA",
+    "ambar": "D99A1F", "rojo": "A32B2B", "sin_dato": "8B9397",
     # Archivo y JetBrains Mono son las del manual; estas son sus sustitutas, que sí están en toda PC con Office.
     "titulos": "Segoe UI", "texto": "Segoe UI", "cifras": "Consolas",
     "logo_sobre_oscuro": "dobs-logotipo-papel.png",
     "firma": "CortexDAI",
 }
-TOPES = {"secciones": 20, "palabras": 4000, "vinetas": 12, "filas": 40, "columnas": 7}
+TOPES = {"secciones": 20, "palabras": 4000, "vinetas": 12, "filas": 40, "columnas": 7, "barras": 16}
+ESTADOS = {"verde": "verde", "ambar": "ambar", "rojo": "rojo", "sin_dato": "sin_dato"}
 
 
 def color(nombre):
@@ -150,6 +158,67 @@ def tabla(doc, d):
             escribir(parrafo, str(valor), 8.5, "tinta", "cifras" if numero else "texto", antes=1.5, despues=1.5)
 
 
+def ancho_celda(celda, cm):
+    propiedades = celda._tc.get_or_add_tcPr()
+    ancho = OxmlElement("w:tcW")
+    ancho.set(qn("w:w"), str(int(cm * 567)))
+    ancho.set(qn("w:type"), "dxa")
+    propiedades.append(ancho)
+    celda.width = Cm(cm)
+
+
+def fijo(t):
+    disposicion = OxmlElement("w:tblLayout")
+    disposicion.set(qn("w:type"), "fixed")
+    t._tbl.tblPr.append(disposicion)
+
+
+def con_formato(valor, formato):
+    """«0.0 %», «S/ #,##0», «#,##0» o «0»: cómo se escribe la cifra al lado de su barra."""
+    f = formato or "#,##0"
+    decimales = len(f.split(".")[1].rstrip(" %")) if "." in f else 0
+    texto_ = f"{abs(valor):,.{decimales}f}" if "," in f else f"{abs(valor):.{decimales}f}"
+    texto_ = ("−" if valor < 0 else "") + texto_
+    if f.startswith("S/"):
+        texto_ = "S/ " + texto_
+    if f.endswith("%"):
+        texto_ += " %"
+    return texto_
+
+
+def grafico(doc, g):
+    """Barras horizontales hechas con la tabla del propio Word: se ven igual en Word y en Google Docs, sin imágenes.
+    Una barra por categoría, de largo proporcional a su valor; con `estados`, cada barra lleva su color."""
+    categorias, valores = g["categorias"], [float(v) for v in g["valores"]]
+    tope = max(abs(v) for v in valores) or 1
+    ANCHO_BARRA = 10.2
+    CARACTERES_BARRA = 60      # Consolas de 8 pt: cada espacio mide 0.155 cm; 60 llenan la celda sin saltar de línea
+    t = doc.add_table(rows=len(categorias), cols=3)
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    sin_bordes(t)
+    fijo(t)
+    estados = g.get("estados") or []
+    for i, (nombre, valor) in enumerate(zip(categorias, valores)):
+        rotulo, barra, cifra = t.rows[i].cells
+        ancho_celda(rotulo, 4.4), ancho_celda(barra, ANCHO_BARRA + 0.2), ancho_celda(cifra, 2.6)
+        p = rotulo.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        escribir(p, str(nombre), 8.5, "tinta", antes=1, despues=1)
+        # La barra es texto sombreado: espacios fijos de Consolas (todos del mismo ancho), con el fondo del color que
+        # toca. Una celda con una tabla adentro hacía las filas el triple de altas.
+        tono = ESTADOS.get(estados[i], "sin_dato") if estados else ("rojo" if valor < 0 else "pistacho")
+        espacios = max(1, round(CARACTERES_BARRA * abs(valor) / tope))
+        tramo = escribir(barra.paragraphs[0], " " * espacios, 8, "tinta", "cifras", antes=1.5, despues=1.5)
+        sombra = OxmlElement("w:shd")
+        sombra.set(qn("w:val"), "clear")
+        sombra.set(qn("w:color"), "auto")
+        sombra.set(qn("w:fill"), MARCA[tono])
+        tramo._r.get_or_add_rPr().append(sombra)
+        escribir(cifra.paragraphs[0], con_formato(valor, g.get("formato")), 8.5, "tinta", "cifras", negrita=True, antes=1, despues=1)
+    if g.get("nota"):
+        escribir(doc.add_paragraph(), g["nota"], 7.5, "gris", antes=2, despues=2)
+
+
 def seccion(doc, numero, d):
     cabeza = doc.add_paragraph()
     escribir(cabeza, f"{numero:02d}  ", 9, "pistacho_texto", "cifras", negrita=True, antes=9, despues=2)
@@ -160,6 +229,8 @@ def seccion(doc, numero, d):
         p.paragraph_format.first_line_indent = Cm(-0.45)
         escribir(p, "■  ", 6, "pistacho")
         escribir(p, vineta, 9.5, despues=1)
+    if d.get("grafico"):
+        grafico(doc, d["grafico"])
     if d.get("tabla"):
         tabla(doc, d["tabla"])
     for parrafo in d.get("parrafos", []):
@@ -189,8 +260,18 @@ def revisar(c):
         fallas.append(f"van de 1 a {TOPES['secciones']} secciones; hay {len(secciones)}")
     palabras = 0
     for n, d in enumerate(secciones, start=1):
-        if not any(d.get(k) for k in ("parrafos", "vinetas", "tabla", "destacado")):
+        if not any(d.get(k) for k in ("parrafos", "vinetas", "tabla", "destacado", "grafico")):
             fallas.append(f"sección {n}: está vacía")
+        g = d.get("grafico")
+        if g:
+            cats, vals = g.get("categorias") or [], g.get("valores") or []
+            if not 2 <= len(cats) <= TOPES["barras"] or len(vals) != len(cats):
+                fallas.append(f"sección {n}: el gráfico lleva de 2 a {TOPES['barras']} categorías y un valor por cada una")
+            elif any(not isinstance(v, (int, float)) for v in vals):
+                fallas.append(f"sección {n}: los valores del gráfico van como número (86.7), no como texto")
+            if g.get("estados") and (len(g["estados"]) != len(cats) or any(e not in ESTADOS for e in g["estados"])):
+                fallas.append(f"sección {n}: un estado por categoría ({', '.join(ESTADOS)})")
+            palabras += 6 * len(cats)
         if len(d.get("vinetas", [])) > TOPES["vinetas"]:
             fallas.append(f"sección {n}: máximo {TOPES['vinetas']} viñetas")
         t = d.get("tabla")

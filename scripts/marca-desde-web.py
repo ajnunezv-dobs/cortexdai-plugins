@@ -42,11 +42,27 @@ def bajar(url: str) -> tuple[bytes, str]:
         return datos, r.headers.get("Content-Type", "")
 
 
+def marca_de_la_pagina(web: str) -> str | None:
+    """La marca de una página propia dentro de la web de un grupo: «lubal» en grupolcc.com.pe/lubal/. Sin ruta, nada."""
+    partes = [p for p in urllib.parse.urlparse(web).path.lower().split("/") if p]
+    ultima = re.sub(r"\.(html?|php|aspx?)$", "", partes[-1]) if partes else ""
+    return ultima if len(ultima) >= 3 and ultima not in ("index", "inicio", "home") else None
+
+
+def de_la_marca(url: str, marca: str | None) -> bool:
+    return bool(marca) and marca in os.path.basename(urllib.parse.urlparse(url).path).lower()
+
+
 def candidatos(html: str, base: str) -> list[str]:
-    """Direcciones de imágenes que parecen el logotipo, la de más tamaño primero cuando hay varias del mismo archivo."""
+    """Direcciones de imágenes que parecen el logotipo, la de más tamaño primero cuando hay varias del mismo archivo.
+
+    En la página de una marca dentro de la web de su grupo (grupolcc.com.pe/lubal/) cuenta también la imagen que lleva
+    el nombre de esa marca aunque no diga «logo»: en esas webs, la que dice «logo» suele ser la del grupo.
+    """
+    marca = marca_de_la_pagina(base)
     vistas = {}
     for etiqueta in re.findall(r"<(?:img|source)\b[^>]*>", html, re.I):
-        if not re.search(r"logo", etiqueta, re.I):
+        if not re.search(r"logo", etiqueta, re.I) and not (marca and re.search(re.escape(marca), etiqueta, re.I)):
             continue
         for url in re.findall(r"""(?:src|srcset|data-src)=["']([^"']+)""", etiqueta, re.I):
             for parte in url.split(","):
@@ -65,10 +81,11 @@ def candidatos(html: str, base: str) -> list[str]:
     return list(dict.fromkeys(urls))
 
 
-def puntaje(im: Image.Image, url: str) -> float:
+def puntaje(im: Image.Image, url: str, marca: str | None = None) -> float:
     ancho, alto = im.size
     p = 0.0
     p += 3 if "logo" in url.lower() else 0
+    p += 5 if de_la_marca(url, marca) else 0
     p += 2 if im.mode in ("RGBA", "LA", "P") and im.convert("RGBA").getextrema()[3][0] < 255 else 0
     p += 2 if 1.5 <= ancho / max(alto, 1) <= 12 else 0
     p += min(ancho, 2000) / 2000
@@ -104,17 +121,23 @@ def oscurecer(rgb, factor):
 
 def colores(im: Image.Image, extra: Image.Image | None = None) -> dict:
     """Acento: el color saturado que más aparece. Oscuro: un negro o azul oscuro de la marca, si lo hay."""
-    cuenta = Counter()
+    cuenta, exactos = Counter(), Counter()
     for fuente in [im] + ([extra] if extra else []):
         chica = fuente.convert("RGBA").copy()
         chica.thumbnail((300, 300))
         for r, g, b, a in pixeles_de(chica):
             if a > 200:
                 cuenta[(r // 8 * 8, g // 8 * 8, b // 8 * 8)] += 1
+                exactos[(r, g, b)] += 1
+
+    def exacto(grupo):
+        """Los colores se agrupan de a 8 para elegir; el que se entrega es el exacto que más aparece en ese grupo."""
+        return max(((n, c) for c, n in exactos.items() if (c[0] // 8 * 8, c[1] // 8 * 8, c[2] // 8 * 8) == grupo), default=(0, grupo))[1]
+
     saturados = [(n, c) for c, n in cuenta.items() if colorsys.rgb_to_hls(*(x / 255 for x in c))[2] > 0.45 and 0.15 < luz(c) < 0.85]
     oscuros = [(n, c) for c, n in cuenta.items() if luz(c) < 0.18]
-    acento = max(saturados)[1] if saturados else (31, 78, 121)
-    oscuro = max(oscuros)[1] if oscuros else oscurecer(acento, 0.35)
+    acento = exacto(max(saturados)[1]) if saturados else (31, 78, 121)
+    oscuro = exacto(max(oscuros)[1]) if oscuros else oscurecer(acento, 0.35)
     acento_texto = acento
     while contraste(acento_texto, (255, 255, 255)) < 4.5:
         acento_texto = oscurecer(acento_texto, 0.9)
@@ -176,7 +199,7 @@ def principal(web: str, carpeta: str, nombre: str, id_: str) -> dict:
             im.thumbnail((2400, 2400))
         except Exception:
             continue
-        mejores.append((puntaje(im, u), u, im))
+        mejores.append((puntaje(im, u, marca_de_la_pagina(web)), u, im))
     if not mejores:
         raise SystemExit("No encontré el logotipo en la página de inicio. Déjalo a mano en la carpeta y completa cliente.json.")
     mejores.sort(key=lambda x: x[0], reverse=True)

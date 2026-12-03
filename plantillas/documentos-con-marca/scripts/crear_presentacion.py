@@ -105,7 +105,9 @@ def pie(lamina, numero, aviso, fondo="papel"):
         foto.width, foto.height = int(foto.width * proporcion), int(foto.height * proporcion)
         foto.top = int(Inches(ALTO - 0.57) - foto.height / 2)
     tenue = "gris_claro" if oscuro else ("tinta" if fondo == "pistacho" else "gris")
-    if foto.width <= Inches(1.0):
+    # Solo un símbolo casi cuadrado (sin el nombre escrito) lleva la firma al lado: un logotipo de más del doble de ancho
+    # que de alto ya trae el nombre (el de Lubal, de 3 a 1, mostraba «lubal s.a.c.  Lubal»).
+    if foto.width < 2 * foto.height:
         texto(lamina, MARGEN + 1.1, ALTO - 0.68, 1.6, 0.3, MARCA["firma"], 11, tenue, "titulos", negrita=True, ancla=MSO_ANCHOR.MIDDLE)
     texto(lamina, 3.6, ALTO - 0.68, ANCHO - 7.2, 0.3, aviso, 10, tenue, "cifras", alinear=PP_ALIGN.CENTER, ancla=MSO_ANCHOR.MIDDLE)
     texto(lamina, ANCHO - MARGEN - 1, ALTO - 0.68, 1, 0.3, f"{numero:02d}", 10, tenue, "cifras", alinear=PP_ALIGN.RIGHT, ancla=MSO_ANCHOR.MIDDLE)

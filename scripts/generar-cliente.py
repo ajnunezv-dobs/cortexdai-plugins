@@ -41,6 +41,9 @@ import zipfile
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUBLICOS = ("cortexdai-comercial", "cortexdai-inventario")
 MARCA_SKILL = "documentos-con-marca"
+#: Skills que solo existen en los plugins de clientes: dependen de la marca de la empresa (sus programas viven en
+#: documentos-con-marca). Salen de plantillas/ con el nombre de la empresa puesto.
+DE_LA_MARCA = ("presentacion-de-comite",)
 HEX = re.compile(r"[0-9A-Fa-f]{6}")
 NOMBRE = re.compile(r"[a-z0-9][a-z0-9-]{1,40}")
 LOGOS = {"logo_sobre_oscuro": "logo-sobre-oscuro.png", "logo_sobre_claro": "logo-sobre-claro.png"}
@@ -171,6 +174,11 @@ def generar(carpeta: str) -> list:
                 shutil.copyfile(os.path.join(carpeta, plantilla), os.path.join(destino, "plantilla.md"))
             open(ruta, "w", encoding="utf-8", newline="\n").write(t)
         _skill_de_marca(os.path.join(base, "skills", MARCA_SKILL), carpeta, f)
+        for s in DE_LA_MARCA:
+            destino = os.path.join(base, "skills", s)
+            os.makedirs(destino)
+            t = open(os.path.join(RAIZ, "plantillas", s, "SKILL.md"), encoding="utf-8").read().replace("{{EMPRESA}}", f["nombre"])
+            open(os.path.join(destino, "SKILL.md"), "w", encoding="utf-8", newline="\n").write(t)
         zipeado = base + ".zip"
         with zipfile.ZipFile(zipeado, "w", zipfile.ZIP_DEFLATED) as z:
             for r, _, archivos in os.walk(base):

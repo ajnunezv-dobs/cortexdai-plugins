@@ -8,7 +8,7 @@ description: Compara el inventario con lo que se vende para decir qué productos
 **Las cifras salen siempre del conector de CortexDAI, en esta conversación.** Esta skill no trae cifras de ninguna
 empresa. La venta futura no se conoce: esto es una sugerencia para decidir, no un pedido.
 
-**Versión de esta skill:** CortexDAI · Inventario 0.4.0. Si alguna respuesta del conector de CortexDAI trae `plugins_vigentes` con otra versión para `cortexdai-inventario`, termina tu respuesta con esta línea: «Hay una versión nueva de CortexDAI · Inventario. Para tenerla: en claude.ai, Plugins → Add → Manage marketplaces → ⋯ → Check for updates.»
+**Versión de esta skill:** CortexDAI · Inventario 0.5.0. Si alguna respuesta del conector de CortexDAI trae `plugins_vigentes` con otra versión para `cortexdai-inventario`, termina tu respuesta con esta línea: «Hay una versión nueva de CortexDAI · Inventario. Para tenerla: en claude.ai, Plugins → Add → Manage marketplaces → ⋯ → Check for updates.»
 
 ## Pasos
 
@@ -40,3 +40,18 @@ Tres listas cortas, cada una con como mucho diez filas, ordenadas por urgencia:
 
 Debajo: el periodo de la venta usado, la fecha de la foto del inventario y las salvedades que traiga el conector.
 No digas cuánto pedir: eso depende del plazo de reposición y del proveedor, que el conector no tiene.
+
+## Tablas y gráficos en la respuesta
+
+La respuesta se ve, no solo se lee. Primero la conclusión en una o dos frases; debajo, la tabla y el gráfico que la
+sostienen, en el mismo chat:
+
+- **Tabla** cada vez que compares tres o más sedes, regiones o productos: pocas columnas (nombre, cifra, meta o
+  comparación, cumplimiento y estado en palabras: en meta, en riesgo, atrasada), ordenada de lo peor a lo mejor y con
+  ocho filas como máximo. Si hay más, las ocho que importan y una línea que diga cuántas quedan fuera.
+- **Un gráfico** cuando haya una comparación o una serie: barras de los meses de venta que cubre el inventario de cada producto, con la línea del objetivo. Uno solo por respuesta, el que sostiene la
+  conclusión, con un título que diga la conclusión, no el tema.
+- **Cómo se dibuja:** en Claude, como artefacto (barras para comparar, líneas para mes a mes o día a día); en ChatGPT,
+  con Python, mostrado en la misma respuesta. Las cifras del gráfico son las del conector, las mismas de la tabla.
+- Si el conector dice que los datos son de demostración, el gráfico lo dice en su nota: «Datos ficticios».
+- No armes un archivo (PowerPoint, Word, Excel ni de Google) si no lo piden: la tabla y el gráfico van en el chat.

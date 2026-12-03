@@ -48,7 +48,7 @@ RECURSOS = os.path.join(AQUI, "..", "recursos")
 MARCA = {
     "tinta": "071832", "papel": "FFFFFF", "pistacho": "B3CC5C", "pistacho_texto": "55672A",
     "gris": "52627A", "linea": "DFE4EB", "fondo_suave": "F3F6EA",
-    "ambar": "D99A1F", "rojo": "A32B2B", "sin_dato": "8B9397",
+    "ambar": "D99A1F", "rojo": "A32B2B", "sin_dato": "8B9397", "verde": "3F8F4E",
     # Archivo y JetBrains Mono son las del manual; estas son sus sustitutas, que sí están en toda PC con Office.
     "titulos": "Segoe UI", "texto": "Segoe UI", "cifras": "Consolas",
     "logo_sobre_oscuro": "dobs-logotipo-papel.png",
